@@ -1,4 +1,4 @@
-name: D4 icon acquisition smoke test
+name: D4 exact icon extraction
 on:
   push:
     branches: [test/d4-icon-download]
@@ -8,94 +8,127 @@ permissions:
 jobs:
   icons:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 6
     steps:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: pip install requests beautifulsoup4 pillow
-      - name: Resolve and download asset candidates
+      - name: Extract one icon from each entity header
         run: |
-          mkdir -p output
+          mkdir -p output/icons
           python - <<'PY'
-          import requests, json, io, re, hashlib
+          import requests, json, io, hashlib, re
           from bs4 import BeautifulSoup
-          from urllib.parse import urljoin
-          from PIL import Image
+          from urllib.parse import urljoin, urlparse
+          from PIL import Image, ImageDraw, ImageFont, ImageOps
           from concurrent.futures import ThreadPoolExecutor
+          from pathlib import Path
           base='https://db.duskforge.gg'
-          names=['Insatiable Fury','Trample','Ritualist Shard','Abyssal Fragment','The Hemat Stone','Litany of Sable','Dread Claws','Terror Demon','Nether Step','Sever','Inexorable Reaper','Aspect of Metamorphosis','Flay']
+          entries=[
+              ('Insatiable Fury','/d4/item/insatiable-fury-00m1nix',None),
+              ('Trample','/d4/skill/trample-12787fj',None),
+              ('Ritualist Shard',None,None),
+              ('Abyssal Fragment',None,None),
+              ('The Hemat Stone','/d4/item/the-hemat-stone-08lprwi',None),
+              ('Litany of Sable','/d4/item/litany-of-sable-0ww2ebi',None),
+              ('Dread Claws','/d4/skill/dread-claws-07s83b7',None),
+              ('Terror Demon',None,'Metamorphosis'),
+              ('Nether Step','/d4/skill/nether-step-1cllui2',None),
+              ('Sever','/d4/skill/sever-1iv67oi',None),
+              ('Inexorable Reaper','/d4/skill/sever-1iv67oi','Sever'),
+              ('Aspect of Metamorphosis','/d4/aspect/aspect-of-metamorphosis-16hbv7a',None),
+              ('Flay','/d4/skill/flay-0h5ifye',None)]
+          def norm(s): return ' '.join(s.lower().split())
           index={}
-          for route in ['/d4','/d4/skills','/d4/items','/d4/aspects','/d4/skill/flay-0h5ifye','/sitemap.xml','/d4/sitemap.xml']:
+          for route in ['/d4','/d4/skills','/d4/items','/d4/aspects','/sitemap.xml']:
               try:
-                  r=requests.get(base+route,timeout=20)
-                  print('INDEX',route,r.status_code)
-                  if not r.ok: continue
+                  r=requests.get(base+route,timeout=15);r.raise_for_status()
+                  for a in BeautifulSoup(r.text,'html.parser').find_all('a',href=True):
+                      u=urljoin(r.url,a['href']).split('#')[0]
+                      if u.startswith(base+'/d4/'): index[u]=a.get_text(' ',strip=True)
+                  for u in re.findall(r'https://db\.duskforge\.gg/d4/[^<"\s]+',r.text):
+                      index.setdefault(u.split('#')[0],'')
+              except Exception as e: print('INDEX',route,str(e))
+          def asset_urls(node,page):
+              urls={}
+              for img in node.find_all('img'):
+                  for key in ('src','data-src','data-lazy-src'):
+                      src=img.get(key)
+                      if not src: continue
+                      u=urljoin(page,src)
+                      if u.startswith(base+'/tools/database/data/3.3.1.74542/icons/'):
+                          urls[u]=img.get('alt','')
+              return urls
+          def process(entry):
+              name,route,parent=entry
+              out={'name':name,'status':'unresolved'}
+              try:
+                  if not route:
+                      target=parent or name
+                      slug=target.lower().replace(' ','-')
+                      pages=[u for u,t in index.items() if norm(t)==norm(target) or re.search(r'/'+re.escape(slug)+r'-[a-z0-9]+$',u)]
+                      pages=list(dict.fromkeys(pages))
+                      if len(pages)!=1:
+                          out['reason']='No unique exact database page';out['pages']=pages;return out
+                      page=pages[0]
+                  else: page=base+route
+                  out['page']=page
+                  r=requests.get(page,timeout=20);r.raise_for_status()
                   soup=BeautifulSoup(r.text,'html.parser')
-                  for a in soup.find_all('a',href=True):
-                      index[urljoin(r.url,a['href'])]=a.get_text(' ',strip=True)
-                  for url in re.findall(r'https://db\.duskforge\.gg/d4/[^<"\s]+',r.text):
-                      index.setdefault(url,'')
-              except Exception as e: print(route,str(e))
-          def process(name):
-              slug=name.lower().replace(' ','-')
-              result={'name':name,'candidates':[],'errors':[]}
-              urls=[u for u,t in index.items() if t.lower()==name.lower() or re.search(r'/'+re.escape(slug)+r'(?:-|/|$)',u)]
-              if name=='Flay': urls.insert(0,base+'/d4/skill/flay-0h5ifye')
-              if name=='Inexorable Reaper': urls.insert(0,base+'/d4/skill/sever-1iv67oi')
-              if name=='Terror Demon': urls.extend(u for u in index if '/skill/metamorphosis-' in u)
-              if name in ('Ritualist Shard','Abyssal Fragment'): urls.extend(u for u in index if any(x in u.lower() for x in ('/warlock','/soul-shard','/class-mechanic','/ritualist','/abyssal')))
-              urls=list(dict.fromkeys(u.split('#')[0] for u in urls if u.startswith(base+'/d4/')))
-              for page in list(dict.fromkeys(urls))[:4]:
-                  try:
-                      r=requests.get(page,timeout=20);r.raise_for_status()
-                      soup=BeautifulSoup(r.text,'html.parser')
-                      seen=set()
-                      candidates=[]
-                      for img in soup.find_all('img'):
-                          alt=img.get('alt','')
-                          for attr in ('src','data-src','data-lazy-src'):
-                              src=img.get(attr,'')
-                              if not src: continue
-                              url=urljoin(r.url,src)
-                              if not url.startswith(base+'/tools/database/data/3.3.1.74542/icons/'): continue
-                              if url in seen: continue
-                              seen.add(url)
-                              key=re.sub(r'[^a-z0-9]','',name.lower())
-                              pathkey=re.sub(r'[^a-z0-9]','',url.lower().split('/')[-1])
-                              context=img.parent.get_text(' ',strip=True) if img.parent else ''
-                              score=100 if key in re.sub(r'[^a-z0-9]','',alt.lower()) else 0
-                              score+=80 if key in pathkey else 0
-                              score+=40 if key in re.sub(r'[^a-z0-9]','',context.lower()) else 0
-                              if '/icons/skill/' in url or '/icons/item/' in url or '/icons/aspect/' in url: score+=20
-                              if name=='Flay' and 'Barbarian_Maim.webp' in url: score+=200
-                              candidates.append((score,url,alt,context[:250]))
-                      candidates.sort(key=lambda x:-x[0])
-                      result.setdefault('discovered',[]).extend(dict(page=page,url=u,alt=a,context=c,score=sc) for sc,u,a,c in candidates[:20])
-                      for score,url,alt,context in candidates[:12]:
-                          try:
-                              res=requests.get(url,timeout=20);res.raise_for_status()
-                              im=Image.open(io.BytesIO(res.content));im.load()
-                          except Exception as e:
-                              result['errors'].append(f'{url}: {e}')
-                              continue
-                          if min(im.size)<32: continue
-                          file=slug+'-'+str(len(result['candidates']))+'.png'
-                          im.convert('RGBA').save('output/'+file)
-                          result['candidates'].append(dict(file=file,page=page,url=url,alt=alt,context=context,score=score,size=im.size,sha256=hashlib.sha256(res.content).hexdigest(),identity='candidate; review required'))
-                          if len(result['candidates'])>=12: break
-                  except Exception as e: result['errors'].append(str(e))
-              result['pages']=urls[:4]
-              return result
-          with ThreadPoolExecutor(max_workers=6) as pool: results=list(pool.map(process,names))
-          print(json.dumps(results,indent=2))
-          with open('output/manifest.json','w') as f: json.dump(results,f,indent=2)
-          if any(not x['candidates'] for x in results):
-              raise SystemExit('Incomplete acquisition: see manifest; candidate images are not yet verified')
+                  main=soup.find('main') or soup
+                  # Only exact visible entity labels, not fuzzy filenames.
+                  labels=[n for n in main.find_all(['h1','h2','h3','h4','h5','span','div','p','strong','b','a']) if norm(n.get_text(' ',strip=True))==norm(name) and not any(norm(c.get_text(' ',strip=True))==norm(name) for c in n.find_all(recursive=False))]
+                  out['labels']=len(labels)
+                  matches={}
+                  diagnostic=[]
+                  for label in labels[:12]:
+                      for depth,node in enumerate(label.parents):
+                          if depth>5 or node.name in ('main','body','html'): break
+                          imgs=asset_urls(node,page)
+                          diagnostic.append({'depth':depth,'tag':node.name,'class':node.get('class',[]),'urls':list(imgs)[:8],'count':len(imgs)})
+                          if len(imgs)==1:
+                              u=next(iter(imgs))
+                              # Stop at the nearest unambiguous label/image container.
+                              matches[u]=dict(depth=depth,tag=node.name,classes=node.get('class',[]))
+                              break
+                          if len(imgs)>1: break
+                  out['diagnostics']=diagnostic
+                  if len(matches)!=1:
+                      out['reason']='No unique label-associated icon';out['matches']=list(matches);return out
+                  url,association=next(iter(matches.items()))
+                  if name=='Flay' and 'Barbarian_Maim.webp' not in url:
+                      out['reason']='Flay regression check failed';return out
+                  if name=='The Hemat Stone':
+                      out['variant_note']='First of two known item records; variant requires verification'
+                  res=requests.get(url,timeout=20);res.raise_for_status()
+                  im=Image.open(io.BytesIO(res.content));im.load()
+                  if min(im.size)<32: raise ValueError('Icon too small')
+                  filename=name.lower().replace(' ','-')+'.png'
+                  im.convert('RGBA').save('output/icons/'+filename)
+                  out.update(status='extracted; visual review pending',file=filename,url=url,association=association,size=im.size,sha256=hashlib.sha256(res.content).hexdigest())
+              except Exception as e: out['reason']=str(e)
+              return out
+          with ThreadPoolExecutor(max_workers=4) as pool: results=list(pool.map(process,entries))
+          for x in results: print(json.dumps({k:v for k,v in x.items() if k!='diagnostics'}))
+          Path('output/manifest.json').write_text(json.dumps(results,indent=2))
+          sheet=Image.new('RGB',(800,((len(results)+3)//4)*190),'#202020')
+          d=ImageDraw.Draw(sheet)
+          for i,x in enumerate(results):
+              xx=(i%4)*200;yy=(i//4)*190
+              if 'file' in x:
+                  im=Image.open('output/icons/'+x['file']).convert('RGBA')
+                  im.thumbnail((128,128))
+                  sheet.paste(im,(xx+(200-im.width)//2,yy+8),im)
+              else: d.text((xx+12,yy+60),'UNRESOLVED',fill='#ef9d85')
+              d.text((xx+8,yy+145),x['name'],fill='white')
+          sheet.save('output/contact-sheet.png')
+          if any('file' not in x for x in results): raise SystemExit('Incomplete exact extraction; review manifest')
           PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: d4-batch-icon-candidates
+          name: d4-exact-icon-review
           path: output/
           retention-days: 1
+          if-no-files-found: error
