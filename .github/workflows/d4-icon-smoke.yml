@@ -1,0 +1,58 @@
+name: D4 icon acquisition smoke test
+on:
+  push:
+    branches: [test/d4-icon-download]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  flay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests beautifulsoup4 pillow
+      - name: Retrieve and validate Flay icon
+        run: |
+          mkdir -p output
+          python - <<'PY'
+          import requests, json, io, hashlib
+          from bs4 import BeautifulSoup
+          from urllib.parse import urljoin
+          from PIL import Image
+          page = 'https://www.purediablo.com/diablo4/Flay'
+          r = requests.get(page, timeout=25)
+          r.raise_for_status()
+          urls = []
+          for img in BeautifulSoup(r.text, 'html.parser').find_all('img'):
+              for attr in ('src','data-src','data-lazy-src'):
+                  val = img.get(attr,'')
+                  if '288496840' in val:
+                      urls.append(urljoin(page,val))
+          if not urls:
+              raise RuntimeError('Expected Flay texture ID absent from page')
+          for url in dict.fromkeys(urls):
+              try:
+                  res = requests.get(url, timeout=25)
+                  res.raise_for_status()
+                  im = Image.open(io.BytesIO(res.content))
+                  im.load()
+                  if min(im.size)<32: raise ValueError('Icon too small')
+                  im.convert('RGBA').save('output/flay.png')
+                  with open('output/manifest.json','w') as f:
+                      json.dump(dict(page=page,url=url,texture_id='288496840',size=im.size,sha256=hashlib.sha256(res.content).hexdigest()),f,indent=2)
+                  print('Verified decodable image:',url,im.size)
+                  break
+              except Exception as e:
+                  print(url,repr(e))
+          else:
+              raise RuntimeError('No candidate decoded')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flay-icon-test
+          path: output/
+          retention-days: 1
+          if-no-files-found: error
