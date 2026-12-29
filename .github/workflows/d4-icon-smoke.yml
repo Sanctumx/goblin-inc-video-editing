@@ -6,78 +6,68 @@ on:
 permissions:
   contents: read
 jobs:
-  sources:
+  icons:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 8
     steps:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: pip install requests beautifulsoup4 pillow
-      - name: Probe alternative public sources
+      - name: Resolve and download asset candidates
         run: |
           mkdir -p output
           python - <<'PY'
-          import requests, json, io, hashlib, re
+          import requests, json, io, re, hashlib
           from bs4 import BeautifulSoup
           from urllib.parse import urljoin
           from PIL import Image
           from concurrent.futures import ThreadPoolExecutor
-          sources = {
-              'diablo4gg':'https://diablo4.gg/skills/flay/',
-              'wowhead':'https://www.wowhead.com/diablo-4/skill/flay-210431',
-              'd4guides':'https://d4guides.gg/en/database/skills/flay',
-              'blizzhackers':'https://files.blizzhackers.dev/d4tex/',
-              'duskforge':'https://db.duskforge.gg/d4/skill/flay-0h5ifye',
-              'samurai':'https://samurai-gamers.com/diablo-4/barbarian-class-builds-and-skills/'
-          }
-          def probe(entry):
-              name,page=entry
-              result=dict(source=name,page=page,attempts=[],images=[])
+          base='https://db.duskforge.gg'
+          names=['Insatiable Fury','Trample','Ritualist Shard','Abyssal Fragment','The Hemat Stone','Litany of Sable','Dread Claws','Terror Demon','Nether Step','Sever','Inexorable Reaper','Aspect of Metamorphosis','Flay']
+          index={}
+          for route in ['/d4','/d4/skills','/d4/items','/d4/aspects','/d4/skill/flay-0h5ifye','/sitemap.xml','/d4/sitemap.xml']:
               try:
-                  r=requests.get(page,timeout=15)
-                  result['page_status']=r.status_code
-                  r.raise_for_status()
+                  r=requests.get(base+route,timeout=20)
+                  print('INDEX',route,r.status_code)
+                  if not r.ok: continue
                   soup=BeautifulSoup(r.text,'html.parser')
-                  candidates=[]
-                  for img in soup.find_all('img'):
-                      alt=img.get('alt','')
-                      for attr in ('src','data-src','data-lazy-src'):
-                          v=img.get(attr,'')
-                          if v and ('288496840' in v or 'flay' in alt.lower() or 'flay' in v.lower() or 'barbarian_maim' in v.lower()):
-                              candidates.append(urljoin(r.url,v))
                   for a in soup.find_all('a',href=True):
-                      v=a['href']
-                      if '288496840' in v: candidates.append(urljoin(r.url,v))
-                  # Only use URLs explicitly present on public pages.
-                  for v in re.findall(r'https?://[^"<>\s]+',r.text):
-                      if '288496840' in v and re.search(r'\.(png|webp|jpg)(\?|$)',v,re.I): candidates.append(v)
-                  for i,url in enumerate(dict.fromkeys(candidates)):
-                      if i>=8: break
-                      if not url.startswith(('https://','http://')): continue
-                      attempt={'url':url}
-                      try:
-                          res=requests.get(url,timeout=12)
-                          attempt['status']=res.status_code
-                          res.raise_for_status()
-                          im=Image.open(io.BytesIO(res.content))
-                          im.load()
-                          if min(im.size)<32: raise ValueError('Too small')
-                          filename=f'{name}-{i}.png'
-                          im.convert('RGBA').save('output/'+filename)
-                          result['images'].append(dict(file=filename,url=url,size=im.size,sha256=hashlib.sha256(res.content).hexdigest(),identity='candidate; visual review required'))
-                      except Exception as e: attempt['error']=str(e)
-                      result['attempts'].append(attempt)
-              except Exception as e: result['error']=str(e)
+                      index[urljoin(r.url,a['href'])]=a.get_text(' ',strip=True)
+                  for url in re.findall(r'https://db\.duskforge\.gg/d4/[^<"\s]+',r.text):
+                      index.setdefault(url,'')
+              except Exception as e: print(route,str(e))
+          def process(name):
+              slug=name.lower().replace(' ','-')
+              result={'name':name,'candidates':[],'errors':[]}
+              urls=[u for u,t in index.items() if t.lower()==name.lower() or re.search(r'/'+re.escape(slug)+r'(?:-|/|$)',u)]
+              if name=='Flay': urls.insert(0,base+'/d4/skill/flay-0h5ifye')
+              for page in list(dict.fromkeys(urls))[:4]:
+                  try:
+                      r=requests.get(page,timeout=20);r.raise_for_status()
+                      soup=BeautifulSoup(r.text,'html.parser')
+                      for img in soup.find_all('img'):
+                          alt=img.get('alt','')
+                          if alt.strip().lower()!=name.lower(): continue
+                          src=img.get('src') or img.get('data-src')
+                          if not src: continue
+                          url=urljoin(r.url,src)
+                          res=requests.get(url,timeout=20);res.raise_for_status()
+                          im=Image.open(io.BytesIO(res.content));im.load()
+                          if min(im.size)<32: continue
+                          file=slug+'-'+str(len(result['candidates']))+'.png'
+                          im.convert('RGBA').save('output/'+file)
+                          result['candidates'].append(dict(file=file,page=page,url=url,alt=alt,size=im.size,sha256=hashlib.sha256(res.content).hexdigest()))
+                          if len(result['candidates'])>=3: break
+                  except Exception as e: result['errors'].append(str(e))
+              result['pages']=urls[:4]
               return result
-          with ThreadPoolExecutor(max_workers=6) as pool:
-              results=list(pool.map(probe,sources.items()))
+          with ThreadPoolExecutor(max_workers=6) as pool: results=list(pool.map(process,names))
           print(json.dumps(results,indent=2))
           with open('output/manifest.json','w') as f: json.dump(results,f,indent=2)
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: flay-alternative-source-test
+          name: d4-batch-icon-candidates
           path: output/
           retention-days: 1
-          if-no-files-found: error
