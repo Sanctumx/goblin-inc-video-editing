@@ -6,53 +6,78 @@ on:
 permissions:
   contents: read
 jobs:
-  flay:
+  sources:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 6
     steps:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: pip install requests beautifulsoup4 pillow
-      - name: Retrieve and validate Flay icon
+      - name: Probe alternative public sources
         run: |
           mkdir -p output
           python - <<'PY'
-          import requests, json, io, hashlib
+          import requests, json, io, hashlib, re
           from bs4 import BeautifulSoup
           from urllib.parse import urljoin
           from PIL import Image
-          page = 'https://www.purediablo.com/diablo4/Flay'
-          r = requests.get(page, timeout=25)
-          r.raise_for_status()
-          urls = []
-          for img in BeautifulSoup(r.text, 'html.parser').find_all('img'):
-              for attr in ('src','data-src','data-lazy-src'):
-                  val = img.get(attr,'')
-                  if '288496840' in val:
-                      urls.append(urljoin(page,val))
-          if not urls:
-              raise RuntimeError('Expected Flay texture ID absent from page')
-          for url in dict.fromkeys(urls):
+          from concurrent.futures import ThreadPoolExecutor
+          sources = {
+              'diablo4gg':'https://diablo4.gg/skills/flay/',
+              'wowhead':'https://www.wowhead.com/diablo-4/skill/flay-210431',
+              'd4guides':'https://d4guides.gg/en/database/skills/flay',
+              'blizzhackers':'https://files.blizzhackers.dev/d4tex/',
+              'duskforge':'https://db.duskforge.gg/d4/skill/flay-0h5ifye',
+              'samurai':'https://samurai-gamers.com/diablo-4/barbarian-class-builds-and-skills/'
+          }
+          def probe(entry):
+              name,page=entry
+              result=dict(source=name,page=page,attempts=[],images=[])
               try:
-                  res = requests.get(url, timeout=25)
-                  res.raise_for_status()
-                  im = Image.open(io.BytesIO(res.content))
-                  im.load()
-                  if min(im.size)<32: raise ValueError('Icon too small')
-                  im.convert('RGBA').save('output/flay.png')
-                  with open('output/manifest.json','w') as f:
-                      json.dump(dict(page=page,url=url,texture_id='288496840',size=im.size,sha256=hashlib.sha256(res.content).hexdigest()),f,indent=2)
-                  print('Verified decodable image:',url,im.size)
-                  break
-              except Exception as e:
-                  print(url,repr(e))
-          else:
-              raise RuntimeError('No candidate decoded')
+                  r=requests.get(page,timeout=15)
+                  result['page_status']=r.status_code
+                  r.raise_for_status()
+                  soup=BeautifulSoup(r.text,'html.parser')
+                  candidates=[]
+                  for img in soup.find_all('img'):
+                      alt=img.get('alt','')
+                      for attr in ('src','data-src','data-lazy-src'):
+                          v=img.get(attr,'')
+                          if v and ('288496840' in v or 'flay' in alt.lower() or 'flay' in v.lower() or 'barbarian_maim' in v.lower()):
+                              candidates.append(urljoin(r.url,v))
+                  for a in soup.find_all('a',href=True):
+                      v=a['href']
+                      if '288496840' in v: candidates.append(urljoin(r.url,v))
+                  # Only use URLs explicitly present on public pages.
+                  for v in re.findall(r'https?://[^"<>\s]+',r.text):
+                      if '288496840' in v and re.search(r'\.(png|webp|jpg)(\?|$)',v,re.I): candidates.append(v)
+                  for i,url in enumerate(dict.fromkeys(candidates)):
+                      if i>=8: break
+                      if not url.startswith(('https://','http://')): continue
+                      attempt={'url':url}
+                      try:
+                          res=requests.get(url,timeout=12)
+                          attempt['status']=res.status_code
+                          res.raise_for_status()
+                          im=Image.open(io.BytesIO(res.content))
+                          im.load()
+                          if min(im.size)<32: raise ValueError('Too small')
+                          filename=f'{name}-{i}.png'
+                          im.convert('RGBA').save('output/'+filename)
+                          result['images'].append(dict(file=filename,url=url,size=im.size,sha256=hashlib.sha256(res.content).hexdigest(),identity='candidate; visual review required'))
+                      except Exception as e: attempt['error']=str(e)
+                      result['attempts'].append(attempt)
+              except Exception as e: result['error']=str(e)
+              return result
+          with ThreadPoolExecutor(max_workers=6) as pool:
+              results=list(pool.map(probe,sources.items()))
+          print(json.dumps(results,indent=2))
+          with open('output/manifest.json','w') as f: json.dump(results,f,indent=2)
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: flay-icon-test
+          name: flay-alternative-source-test
           path: output/
           retention-days: 1
           if-no-files-found: error
