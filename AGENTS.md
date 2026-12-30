@@ -6,8 +6,8 @@ Start with the approved brief and [repository index](README.md). Read only the g
 
 ## Keep editors' computers available
 
-- Handle editing independently by default. Leave local GPU acceleration off unless the editor explicitly authorizes it for the current job. Do not routinely ask for GPU access.
-- “It's fine to use the GPU for whatever task you need” or equivalent permission covers all useful GPU steps for this job on that editor's machine, including decoding, transcription, analysis, proxies, effects and rendering. Respect narrower limits and revocation. Permission expires when the job ends and never transfers to another editor or machine. Use supported tools only and keep shared defaults unchanged.
+- Handle editing independently. On the editor’s own available machine, use supported GPU acceleration where it helps at comparable quality. Follow the [rendering guidance](General/Export.md#rendering-and-reviews). Respect opt-outs and other workloads. Do not assume permission to use a coworker’s machine.
+- Use the connected service first. If UI work is necessary, verify the intended browser profile and destination before acting. Release control as soon as the UI step is done. Continue rendering and monitoring without controlling the desktop whenever possible.
 - Prefer an available, approved remote workspace for sustained processing. Check access to the originals, storage and runtime before scheduling a render. Get approval before sending private footage to a new provider or incurring new charges.
 - Keep routine local tasks light. If remote processing is unavailable, continue with scripts, cue sheets and existing analysis. Flag heavy pending work instead of automatically saturating a coworker's CPU.
 - Preserve original footage and precise source offsets. Use proxies only for review. Reuse transcripts and shot selections when their sources match. Recheck affected cues, credits, sync and chapters after timing changes.
@@ -22,5 +22,5 @@ Start with the approved brief and [repository index](README.md). Read only the g
 ## Limit context without cutting review
 
 - Resume from private project status, pending decisions and the affected cut IDs. Retrieve only the relevant transcript window, source ranges and review notes. Read [efficiency guidance](General/Efficiency.md) when planning a project.
-- For scripts use General/Scripting.md. For picture edits use General/Editing.md and the relevant game's Editing.md. Follow applicable format overrides. Load General/Export.md during delivery. Open examples or archived instructions only for a specific question.
+- For scripts use General/Scripting.md. For picture edits use General/Editing.md, the relevant game's Editing.md and the approved style decisions in the private edit sheet. Follow applicable format overrides. Load General/Export.md during delivery. Open examples or archived instructions only for a specific question.
 - Use the [project CLI](Tools/Editor/README.md) on an approved CPU worker. Keep full logs, media, project JSON, caches and model files outside Git. Report counts, changes and exceptions. Never infer verified gameplay, approval or token savings from automated checks.
