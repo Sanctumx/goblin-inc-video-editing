@@ -2,7 +2,7 @@
 
 For [section recordings](Narration.md), record the mic track, kept and excluded audio ranges, hover timestamps, exact cue, approved overlay and separate gameplay range. Preserve editing notes as directions only.
 
-Copy this file for each video. Remove unused rows. Use a new cut ID for each review, for example Topic_v03. Keep earlier review copies until approval.
+Copy this file for each video. Remove unused rows. Keep each cut ID stable. Give every review a new version, for example Topic_v03. Keep earlier review copies until approval.
 
 ## Brief
 
@@ -14,6 +14,14 @@ Copy this file for each video. Remove unused rows. Use a new cut ID for each rev
 | Sponsor asset, exact spoken cue, duration and reminder | |
 | Timeline frame rate, resolution and delivery exceptions | |
 | Cut ID, review status and outstanding decisions | |
+
+## Visual decisions
+
+Keep this short. Link the approved reference and record only project choices that supplement or override the [editing guide](Editing.md#matching-an-approved-video).
+
+| Graphic or group | Reference range and approved version | Font, weight, colors, position and size relative to frame | Entrance, spoken trigger, hold and exit | Locked elements |
+| --- | --- | --- | --- | --- |
+| | | | | |
 
 ## Assembly
 
@@ -35,13 +43,15 @@ Keep a deduplicated tooltip inventory, including granted skills and related effe
 
 ## Review
 
-For a single-frame issue include the exact frame and timeline fps. For pacing, mark the full affected range. Rewatch the revised section before closing a note.
+Identify the reviewed version alongside the cut ID. Record whether the note changes one cue, every use of a graphic or the reusable style. For a single-frame issue include the exact frame and timeline fps. For pacing, mark the full affected range. Rewatch the revised section before closing a note.
 
 | Cut ID | Timeline point or range | What the viewer sees or hears | Requested change | Verified in cut |
 | --- | --- | --- | --- | --- |
 | | | | | |
 
 ## Handoff
+
+- [ ] Record the repository commit, approved review and source locations privately. Include editable layers and the remaining verification steps.
 
 - [ ] Check names, rights and credits. Verify version-specific details and tooltip sources where relevant.
 - [ ] Watch the opening, one dense fight and every sponsor boundary with headphones. Check labels at phone size.
