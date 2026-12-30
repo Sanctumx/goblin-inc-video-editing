@@ -34,17 +34,19 @@ Render a busy fight with facecam, credits and grouped tooltips. Watch at normal 
 
 Use GPU acceleration by default when the GPU is available and a representative test shows a benefit at comparable quality. Check other workloads first. Respect opt-outs, avoid contention and use CPU when the GPU is occupied or unsuitable. Distinguish hardware decoding, effects and encoding when reporting usage.
 
-For time-limited renders, split at exact frame boundaries into recoverable sections. Keep a common timebase and compatible encoding settings. Check each frame count and continuity, assemble once and retain continuous narration without restarting the audio at each join. Inspect the assembled master for blank or stale frames at cuts and graphic exits. Review proxies are temporary. Rebuild the master from original sources at the approved settings.
+Report an ETA from measured throughput and remaining frames when asked. Account for assembly and full decode separately from transfer and platform processing.
+
+For time-limited renders, split at exact frame boundaries into recoverable sections. Keep a common timebase and compatible encoding settings. Use one frame range per section, including the first frame and excluding the next section’s first frame. Carry overlapping graphics across boundaries without restarting fades. Confirm the section counts sum to the locked timeline, assemble once and retain continuous narration without restarting the audio at each join. Inspect the assembled master for blank or stale frames at cuts and graphic exits. Review proxies are temporary. Rebuild the master from original sources at the approved settings.
 
 ## 4. Verify the final MP4
 
-- [ ] Confirm 1080p60 and H.264. Compare audio and video durations. Check lip sync at the beginning, middle and end.
+- [ ] Confirm the approved dimensions, constant frame rate, codec, color and exact frame count. Compare audio and video durations. Check lip sync at the beginning, middle and end.
 - [ ] Watch creator changes, split camera joins, sponsor cues, reminder and sign-off. Check for duplicate dialogue and unexpected audio.
 - [ ] Regenerate chapters after the last timing edit. Start at 00:00. Verify each timestamp against the rendered file and match creator names to source links.
 - [ ] Run both checks below from the output folder, substituting the actual filename. Investigate any decode errors before delivery.
 
 ```powershell
-ffprobe -v error -show_entries stream=codec_name,width,height,avg_frame_rate,duration,bit_rate,sample_rate,channels,pix_fmt,color_space,color_transfer,color_primaries:format=duration,size,bit_rate -of json "Final.mp4"
+ffprobe -v error -show_entries stream=codec_name,width,height,avg_frame_rate,nb_frames,duration,bit_rate,sample_rate,channels,pix_fmt,color_space,color_transfer,color_primaries:format=duration,size,bit_rate -of json "Final.mp4"
 ffmpeg -v error -xerror -i "Final.mp4" -map 0:v:0 -map 0:a:0 -f null -
 ```
 
@@ -56,7 +58,7 @@ For [manual YouTube chapters](https://support.google.com/youtube/answer/9884579?
 
 Deliver one playable MP4 per requested version. No multipart downloads or join scripts. If transfer limits block a review, use a compact single review MP4. Keep master quality unchanged. Store assets and exports privately in the agreed cloud folders and use Frame.io for timestamped review when supported. Keep earlier approvals intact and media outside Git.
 
-Verify the remote folder, link, size and checksum when available. Report what actually rendered, transferred and passed checks. Distinguish local completion from upload and state any blocker. Release computer control as soon as UI work ends.
+Verify the remote folder, link, size and checksum when available. Report what actually rendered, transferred and passed checks. Distinguish local completion from upload and state any blocker.
 
 For YouTube descriptions, use the final narration and timeline for rankings, chapter times and source credits. Verify full guide, sponsor and community URLs. Flag missing campaign links. Use a previous description for structure only.
 
