@@ -19,7 +19,23 @@ Keep ordinary titles, credits, warnings and labels transparent. Use weight, shad
 
 Lock approved sections, including intro, narration, sponsors and ending. Apply revisions only to the requested elements. Preserve unrelated cuts, timing and the approved mix through the master.
 
+## Matching an approved video
+
+Before a full render, cut a short sequence that includes a spoken emphasis, a busy fight and a change of graphic. Compare the reference and test at the same display size. Check the first visible frame, settled graphic and first clean frame after it leaves. Record the choices in the [edit sheet](Edit-Sheet.md#visual-decisions). Keep the approved font and arrangement when changing a color or moving a cue.
+
+| Element | Treatment | Timing |
+| --- | --- | --- |
+| Gameplay label | Bold, closely spaced sans serif in warm white. Use italic type for the secondary line and a small readable credit. Keep gameplay visible between letters. | Slide a short distance from the nearest edge while fading in. Keep it steady across combat cuts. |
+| Important statement | Keep the presenter sharp. Soften the gameplay and fade in a subtle dark red tint. Build a centered stack of heavy uppercase lines with a soft dark shadow. Use color for the key words. | Start the background change just before the first stressed word. Reveal each line on its own phrase. Fade the stack and tint together when the point lands. |
+| Comparison | Put the question in smaller white type above the larger answer in a contrasting accent. Reserve room for the second answer and keep the first pair stable. | Reveal answers only when spoken. If a leaderboard interrupts, restore only what viewers already know. |
+| Warning | Use a small gold heading, a white statement with the consequence in red and a short instruction below. Dim gameplay lightly behind the group. | Stagger the lines quickly. Remove the entire group before returning to clean gameplay. Check later cuts for stale copies. |
+| Tooltip | Preserve the native panel. Inset it from the frame edge and enlarge the useful item text before sacrificing readability. | Ease in from its side as the explanation begins. Fade related cards out together. |
+
+Start with roughly 0.2–0.3 seconds for a slide or fade and a quicker reveal for short emphasis words. Adjust by ear. If a single word lands early, move that entrance independently. If the group lingers, shorten the hold without moving the speech or the next cut. Check at normal speed and phone size.
+
 ## Opening and framing
+
+Use the relevant format override first, including the [Diablo 4 tier-list opening and header](D4/Tier-List/Editing.md#opening-and-ranking-sequence). Otherwise use these defaults.
 
 - When using facecam, start with the presenter full screen for roughly **2–3 seconds**, then cut to gameplay with their facecam in the bottom left.
 - Use an exciting gameplay clip as a teaser. Credit the creator when the footage starts. Hold back the build title until the formal introduction.
